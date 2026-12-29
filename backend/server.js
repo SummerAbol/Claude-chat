@@ -160,13 +160,13 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       parts.push({ text: "\nAttachment processing notes: " + skippedFiles.join("; ") });
     }
 
-    // Retry temporary Gemini overloads and transient server errors.
-    // Normal successful requests are not delayed by the retry logic.
+    // Stream tokens to the browser as soon as Gemini generates them.
+    // Retry only before the response stream has started.
     const retryableStatuses = new Set([429, 500, 502, 503, 504]);
-    let result;
+    let stream;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        result = await ai.models.generateContent({
+        stream = await ai.models.generateContentStream({
           model: MODEL,
           contents: [{ role: "user", parts }],
           config: { maxOutputTokens: 4096 },
@@ -175,24 +175,34 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       } catch (error) {
         const errorStatus = Number(error?.status || error?.error?.code);
         const shouldRetry = retryableStatuses.has(errorStatus) && attempt < 2;
-        console.error("Gemini request attempt failed:", {
+        console.error("Gemini stream start failed:", {
           attempt: attempt + 1,
           status: errorStatus || "unknown",
           message: error?.message || String(error),
         });
         if (!shouldRetry) throw error;
-        const delayMs = 700 * (2 ** attempt);
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
       }
     }
 
-    const reply = result?.text || "";
-    if (!reply) return res.status(502).json({ error: "Gemini returned an empty response." });
-
-    return res.json({
-      reply,
-      model: MODEL,
+    res.status(200);
+    res.set({
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
     });
+    let sentText = false;
+    for await (const chunk of stream) {
+      const token = chunk.text || "";
+      if (token) {
+        sentText = true;
+        res.write(token);
+      }
+    }
+    if (!sentText) {
+      return res.end("Gemini returned an empty response.");
+    }
+    return res.end();
   } catch (error) {
     console.error("Gemini request failed:", error?.message || error);
     const status = Number(error?.status) >= 400 && Number(error?.status) < 600 ? Number(error.status) : 502;
