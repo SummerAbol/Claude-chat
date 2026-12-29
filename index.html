@@ -67,7 +67,8 @@ const models = {
  Fable:["Fable 5.2 (custom placeholder)","Fable Custom"],
  Custom:["Custom model ID…"]
 };
-let conversations = [], currentId = null, attachments = [], savedItems = [];\nconst SAVED_KEY = "claudechat-saved-text-v1";
+let conversations = [], currentId = null, attachments = [], savedItems = [];
+const SAVED_KEY = "claudechat-saved-text-v1";
 const id = () => "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function formatFileSize(bytes){
  if(!Number.isFinite(bytes)||bytes<0)return "";
@@ -248,7 +249,8 @@ $("fileInput").onchange=e=>{
  renderAttachments();e.target.value="";
 };
 $("themeBtn").onclick=()=>{const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("cc-theme",dark?"dark":"light");$("themeBtn").textContent=dark?"☀":"☾"};
-$("clearHistory").onclick=()=>{if(confirm("Delete all locally saved conversations?")){conversations=[];currentId=null;save();renderHistory();renderChat()}};\n$("savedItemsBtn").onclick=()=>{$("savedItems").classList.toggle("hidden");renderSavedItems()};
+$("clearHistory").onclick=()=>{if(confirm("Delete all locally saved conversations?")){conversations=[];currentId=null;save();renderHistory();renderChat()}};
+$("savedItemsBtn").onclick=()=>{$("savedItems").classList.toggle("hidden");renderSavedItems()};
 $("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
 updateModels();load();renderSavedItems();
 const savedTheme=localStorage.getItem("cc-theme");if(savedTheme==="dark"){document.documentElement.dataset.theme="dark";$("themeBtn").textContent="☀"}
