@@ -14,7 +14,7 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
 const PORT = Number(process.env.PORT || 3000);
-const MODEL = process.env.GEMINI_MODEL || "gemini-helium";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;
 const CHUNK_BYTES = 8 * 1024 * 1024;
 const UPLOAD_ROOT = process.env.UPLOAD_DIR || "/app/data/uploads";
@@ -65,26 +65,19 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     if (!message) return res.status(400).json({ error: "A non-empty message is required." });
     if (message.length > 30000) return res.status(413).json({ error: "Message is too long (30,000 characters maximum)." });
 
-    // The browser never supplies an API key or arbitrary provider endpoint.
-    // A previousInteractionId can be sent by the UI to continue a Gemini conversation.
-    const previousInteractionId = typeof req.body?.previousInteractionId === "string"
-      ? req.body.previousInteractionId.slice(0, 200)
-      : undefined;
-
-    const interaction = await ai.interactions.create({
+    // Use the standard Gemini generateContent API. Keep model selection server-controlled.
+    const result = await ai.models.generateContent({
       model: MODEL,
-      input: message,
-      ...(previousInteractionId ? { previous_interaction_id: previousInteractionId } : {}),
-      generation_config: { max_output_tokens: 2048 },
+      contents: message,
+      config: { maxOutputTokens: 2048 },
     });
 
-    const reply = interaction.output_text || "";
+    const reply = result.text || "";
     if (!reply) return res.status(502).json({ error: "Gemini returned an empty response." });
 
     return res.json({
       reply,
-      interactionId: interaction.id,
-      model: interaction.model || MODEL,
+      model: MODEL,
     });
   } catch (error) {
     console.error("Gemini request failed:", error?.message || error);
