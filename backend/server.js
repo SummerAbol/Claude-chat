@@ -143,8 +143,19 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
           const zip = new AdmZip(buffer);
           if (ext === ".pptx") {
             const slides = zip.getEntries()
-              .filter((entry) => /^ppt\/slides\/slide\d+\.xml$/.test(entry.entryName))
-              .sort((a, b) => Number(a.entryName.match(/slide(\d+)/)?.[1] || 0) - Number(b.entryName.match(/slide(\d+)/)?.[1] || 0));
+              .map((entry) => {
+                const parts = entry.entryName.replace(/\\/g, "/").split("/");
+                const filename = parts[parts.length - 1] || "";
+                const digits = filename.startsWith("slide") && filename.endsWith(".xml")
+                  ? filename.slice(5, -4)
+                  : "";
+                const isSlide = parts.length === 3 && parts[0] === "ppt" && parts[1] === "slides" &&
+                  digits.length > 0 && [...digits].every((char) => char >= "0" && char <= "9");
+                return isSlide ? { entry, slideNumber: Number(digits) } : null;
+              })
+              .filter(Boolean)
+              .sort((a, b) => a.slideNumber - b.slideNumber)
+              .map(({ entry }) => entry);
             extracted = slides.map((entry, index) => {
               const xml = entry.getData().toString("utf8");
               const words = [...xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g)].map((match) =>
