@@ -205,6 +205,7 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     return res.end();
   } catch (error) {
     console.error("Gemini request failed:", error?.message || error);
+    if (res.headersSent) return res.end("\n\n[The response was interrupted. Please try again.]");
     const status = Number(error?.status) >= 400 && Number(error?.status) < 600 ? Number(error.status) : 502;
     return res.status(status).json({
       error: status === 429
