@@ -92,6 +92,13 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     const attachments = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
     if (attachments.length > 10) return res.status(400).json({ error: "Attach no more than 10 files per message." });
 
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-30) : [];
+    const safeHistory = history
+      .filter((entry) => entry && (entry.role === "user" || entry.role === "assistant") && typeof entry.content === "string")
+      .map((entry) => ({
+        role: entry.role === "assistant" ? "model" : "user",
+        parts: [{ text: entry.content.slice(0, 20000) }],
+      }));
     const parts = [{ text: message }];
     const textExtensions = new Set([
       ".txt", ".md", ".csv", ".json", ".yaml", ".yml", ".xml", ".html", ".htm",
@@ -243,7 +250,7 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       try {
         stream = await ai.models.generateContentStream({
           model: MODEL,
-          contents: [{ role: "user", parts }],
+          contents: [...safeHistory, { role: "user", parts }],
           config: { maxOutputTokens: 4096 },
         });
         break;
