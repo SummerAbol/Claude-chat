@@ -70,9 +70,10 @@ try {
 app.get("/health", (_req, res) => {
   res.status(200).json({
     ok: true,
-    service: "claudechat-gemini-backend",
+    service: "claudechat-multi-provider-backend",
     model: MODEL,
     aiConfigured: Boolean(ai),
+    providers: { Google: Boolean(ai), Claude: Boolean(process.env.ANTHROPIC_API_KEY), OpenAI: Boolean(process.env.OPENAI_API_KEY), DeepSeek: Boolean(process.env.DEEPSEEK_API_KEY), Meta: Boolean(process.env.META_API_KEY), Custom: Boolean(process.env.CUSTOM_API_KEY && process.env.CUSTOM_API_BASE_URL) },
     uploadStorage: UPLOAD_ROOT,
   });
 });
@@ -242,48 +243,65 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       parts.push({ text: "\nAttachment processing notes: " + skippedFiles.join("; ") });
     }
 
-    // Stream tokens to the browser as soon as Gemini generates them.
-    // Retry only before the response stream has started.
-    const retryableStatuses = new Set([429, 500, 502, 503, 504]);
-    let stream;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        stream = await ai.models.generateContentStream({
-          model: MODEL,
-          contents: [...safeHistory, { role: "user", parts }],
-          config: { maxOutputTokens: 4096 },
-        });
-        break;
-      } catch (error) {
-        const errorStatus = Number(error?.status || error?.error?.code);
-        const shouldRetry = retryableStatuses.has(errorStatus) && attempt < 2;
-        console.error("Gemini stream start failed:", {
-          attempt: attempt + 1,
-          status: errorStatus || "unknown",
-          message: error?.message || String(error),
-        });
-        if (!shouldRetry) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
-      }
-    }
-
+    // Select the requested model provider. Credentials are stored only in Railway variables.
+    const provider = String(req.body?.provider || "Google");
+    const requestedModel = typeof req.body?.model === "string" ? req.body.model.trim() : "";
+    const modelDefaults = { Google: process.env.GEMINI_MODEL || "gemini-3.8-flash", Claude: process.env.ANTHROPIC_MODEL || "", OpenAI: process.env.OPENAI_MODEL || "", DeepSeek: process.env.DEEPSEEK_MODEL || "", Meta: process.env.META_MODEL || "", Custom: process.env.CUSTOM_MODEL || "" };
+    const model = requestedModel || modelDefaults[provider];
+    if (!["Google","Claude","OpenAI","DeepSeek","Meta","Custom"].includes(provider)) return res.status(400).json({ error: "Unsupported provider." });
+    if (!model) return res.status(400).json({ error: "Enter the exact model ID supported by your selected provider." });
+    const apiConfig = {
+      Claude: { key: process.env.ANTHROPIC_API_KEY, endpoint: "https://api.anthropic.com/v1/messages" },
+      OpenAI: { key: process.env.OPENAI_API_KEY, endpoint: "https://api.openai.com/v1/chat/completions" },
+      DeepSeek: { key: process.env.DEEPSEEK_API_KEY, endpoint: "https://api.deepseek.com/chat/completions" },
+      Meta: { key: process.env.META_API_KEY, endpoint: "https://api.meta.ai/v1/chat/completions" },
+      Custom: { key: process.env.CUSTOM_API_KEY, endpoint: process.env.CUSTOM_API_BASE_URL ? process.env.CUSTOM_API_BASE_URL.replace(/\/$/, "") + "/chat/completions" : "" },
+    };
+    if (provider === "Google" && !ai) return res.status(503).json({ error: "Add GEMINI_API_KEY in Railway Variables." });
+    if (provider !== "Google" && (!apiConfig[provider]?.key || !apiConfig[provider]?.endpoint)) return res.status(503).json({ error: "This provider is not configured. Add its API key and, for Custom, its base URL in Railway Variables." });
+    const textPrompt = parts.filter((part) => typeof part.text === "string").map((part) => part.text).join("\n");
+    const imageParts = parts.filter((part) => part.inlineData?.data && String(part.inlineData.mimeType || "").startsWith("image/"));
+    const priorMessages = safeHistory.map((entry) => ({ role: entry.role === "model" ? "assistant" : "user", content: entry.parts.map((part) => part.text || "").join("\n") }));
     res.status(200);
-    res.set({
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      "X-Accel-Buffering": "no",
-    });
-    let sentText = false;
-    for await (const chunk of stream) {
-      const token = chunk.text || "";
-      if (token) {
-        sentText = true;
-        res.write(token);
+    res.set({ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" });
+    if (provider === "Google") {
+      let stream;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try { stream = await ai.models.generateContentStream({ model, contents: [...safeHistory, { role: "user", parts }], config: { maxOutputTokens: 8192 } }); break; }
+        catch (error) { const status = Number(error?.status || error?.error?.code); if (![429,500,502,503,504].includes(status) || attempt === 2) throw error; await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1))); }
       }
+      let sent = false;
+      for await (const chunk of stream) { const token = chunk.text || ""; if (token) { sent = true; res.write(token); } }
+      if (!sent) return res.end("Gemini returned an empty response.");
+      return res.end();
     }
-    if (!sentText) {
-      return res.end("Gemini returned an empty response.");
+    const config = apiConfig[provider];
+    const headers = { "Content-Type": "application/json" };
+    let body;
+    if (provider === "Claude") {
+      headers["x-api-key"] = config.key; headers["anthropic-version"] = "2023-06-01";
+      const messages = [...priorMessages, { role: "user", content: [{ type: "text", text: textPrompt }, ...imageParts.map((part) => ({ type: "image", source: { type: "base64", media_type: part.inlineData.mimeType, data: part.inlineData.data } }))] }];
+      body = { model, max_tokens: 8192, stream: true, messages };
+    } else {
+      headers.Authorization = "Bearer " + config.key;
+      const messages = [...priorMessages, { role: "user", content: [{ type: "text", text: textPrompt }, ...imageParts.map((part) => ({ type: "image_url", image_url: { url: "data:" + part.inlineData.mimeType + ";base64," + part.inlineData.data } }))] }];
+      body = { model, stream: true, messages };
     }
+    const upstream = await fetch(config.endpoint, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(180000) });
+    if (!upstream.ok) { const detail = (await upstream.text()).slice(0,1200); res.status(upstream.status); res.set("Content-Type","application/json; charset=utf-8"); return res.end(JSON.stringify({ error: provider + " API error (" + upstream.status + "): " + detail })); }
+    if (!upstream.body) throw new Error(provider + " returned no response stream.");
+    const reader = upstream.body.getReader(); const decoder = new TextDecoder(); let pending = "";
+    const processSseLine = (line) => {
+      if (!line.startsWith("data:")) return;
+      const payload = line.slice(5).trim(); if (!payload || payload === "[DONE]") return;
+      let event; try { event = JSON.parse(payload); } catch { return; }
+      let token = "";
+      if (provider === "Claude") { if (event.type === "content_block_delta" && event.delta?.type === "text_delta") token = event.delta.text || ""; if (event.type === "error") throw new Error(event.error?.message || "Anthropic stream error."); }
+      else { const content = event.choices?.[0]?.delta?.content; token = typeof content === "string" ? content : Array.isArray(content) ? content.map((item) => item.text || "").join("") : ""; }
+      if (token) res.write(token);
+    };
+    while (true) { const { value, done } = await reader.read(); pending += decoder.decode(value || new Uint8Array(), { stream: !done }); const lines = pending.split(/\r?\n/); pending = lines.pop() || ""; for (const line of lines) processSseLine(line); if (done) break; }
+    if (pending) processSseLine(pending);
     return res.end();
   } catch (error) {
     console.error("Gemini request failed:", error?.message || error);
