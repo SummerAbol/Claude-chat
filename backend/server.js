@@ -20,15 +20,16 @@ const PORT = Number(process.env.PORT || 3000);
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;
 const CHUNK_BYTES = 8 * 1024 * 1024;
-const UPLOAD_ROOT = process.env.UPLOAD_DIR || "/app/data/uploads";
+let UPLOAD_ROOT = process.env.UPLOAD_DIR || "/app/data/uploads";
 const allowedOrigin = process.env.ALLOWED_ORIGIN || "https://summerabol.github.io";
 
-if (!process.env.GEMINI_API_KEY) {
-  console.error("Missing required GEMINI_API_KEY environment variable.");
-  process.exit(1);
-}
+const ai = process.env.GEMINI_API_KEY
+  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
+  : null;
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+if (!ai) {
+  console.error("GEMINI_API_KEY is not configured. The service will start, but chat requests will return HTTP 503 until the key is added.");
+}
 
 app.use(helmet());
 app.use(cors({
@@ -56,14 +57,31 @@ const uploadLimiter = rateLimit({
   message: { error: "Too many upload chunks. Please wait and try again." },
 });
 
-await mkdir(UPLOAD_ROOT, { recursive: true });
+try {
+  await mkdir(UPLOAD_ROOT, { recursive: true });
+  console.log("Upload directory ready:", UPLOAD_ROOT);
+} catch (error) {
+  console.error("Could not access configured upload directory:", UPLOAD_ROOT, error?.message || error);
+  UPLOAD_ROOT = "/tmp/claudechat-uploads";
+  await mkdir(UPLOAD_ROOT, { recursive: true });
+  console.warn("Using temporary upload storage. Files may be lost when the container restarts:", UPLOAD_ROOT);
+}
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "claudechat-gemini-backend", model: MODEL });
+  res.status(200).json({
+    ok: true,
+    service: "claudechat-gemini-backend",
+    model: MODEL,
+    aiConfigured: Boolean(ai),
+    uploadStorage: UPLOAD_ROOT,
+  });
 });
 
 app.post("/api/chat", chatLimiter, async (req, res) => {
   try {
+    if (!ai) {
+      return res.status(503).json({ error: "Gemini API is not configured. Add GEMINI_API_KEY to the Railway service variables, then redeploy." });
+    }
     const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
     if (!message) return res.status(400).json({ error: "A non-empty message is required." });
     if (message.length > 30000) return res.status(413).json({ error: "Message is too long (30,000 characters maximum)." });
