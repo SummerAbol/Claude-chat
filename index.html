@@ -192,7 +192,7 @@ async function send(){
   $("hint").textContent="Response complete.";
  }catch(error){
   updateActivity(activity,2,true);
-  cardTitle=activity.querySelector(".activity-title");if(cardTitle)cardTitle.textContent="Could not complete this request";
+  const cardTitle=activity.querySelector(".activity-title");if(cardTitle)cardTitle.textContent="Could not complete this request";
   addMessage("assistant","I couldn't get a response from your backend.\n\n"+error.message+"\n\nPlease try again, or simplify the request if it is very large.");
   $("hint").textContent="Request failed. Check the error above.";
  }finally{
