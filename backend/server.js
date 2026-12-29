@@ -137,24 +137,24 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
           const workbook = XLSX.read(buffer, { type: "buffer" });
           extracted = workbook.SheetNames.map((sheetName) => {
             const sheet = workbook.Sheets[sheetName];
-            return "SHEET: " + sheetName + "\\n" + XLSX.utils.sheet_to_csv(sheet);
-          }).join("\\n\\n");
+            return "SHEET: " + sheetName + "\n" + XLSX.utils.sheet_to_csv(sheet);
+          }).join("\n\n");
         } else {
           const zip = new AdmZip(buffer);
           if (ext === ".pptx") {
             const slides = zip.getEntries()
-              .filter((entry) => /^ppt\\/slides\\/slide\\d+\\.xml$/.test(entry.entryName))
-              .sort((a, b) => Number(a.entryName.match(/slide(\\d+)/)?.[1] || 0) - Number(b.entryName.match(/slide(\\d+)/)?.[1] || 0));
+              .filter((entry) => /^ppt\/slides\/slide\d+\.xml$/.test(entry.entryName))
+              .sort((a, b) => Number(a.entryName.match(/slide(\d+)/)?.[1] || 0) - Number(b.entryName.match(/slide(\d+)/)?.[1] || 0));
             extracted = slides.map((entry, index) => {
               const xml = entry.getData().toString("utf8");
-              const words = [...xml.matchAll(/<a:t[^>]*>([\\s\\S]*?)<\\/a:t>/g)].map((match) =>
+              const words = [...xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g)].map((match) =>
                 match[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
               );
-              return "SLIDE " + (index + 1) + ":\\n" + words.join(" ");
-            }).join("\\n\\n");
+              return "SLIDE " + (index + 1) + ":\n" + words.join(" ");
+            }).join("\n\n");
           } else {
             const content = zip.getEntry("content.xml");
-            if (content) extracted = content.getData().toString("utf8").replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ");
+            if (content) extracted = content.getData().toString("utf8").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
           }
         }
         const excerpt = extracted.slice(0, 120000);
