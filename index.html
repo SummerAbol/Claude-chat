@@ -43,6 +43,14 @@
             <select id="provider" aria-label="Provider">
               <option value="Google" selected>Google Gemini</option><option value="Claude">Anthropic Claude</option><option value="OpenAI">OpenAI</option><option value="DeepSeek">DeepSeek</option><option value="Meta">Meta Model API</option><option value="Custom">Custom OpenAI-compatible API</option>
             </select>
+            <select id="model" aria-label="Gemini model" title="Gemini model">
+              <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash</option>
+              <option value="gemini-4-argon">Ultra · Gemini 4 Argon</option>
+              <option value="gemini-4-hydrogen">Pro · Gemini 4 Hydrogen</option>
+              <option value="gemini-4-carbon">Pro+ · Gemini 4 Carbon</option>
+              <option value="gemini-4-neon">Gemini 4 Neon</option>
+              <option value="gemini-helium">Gemini Helium</option>
+            </select>
             <select id="effort" aria-label="Effort level"><option>Low</option><option>Medium</option><option selected>High</option><option>Max</option><option>Ultra</option></select>
           </div>
           <button class="send-btn" id="sendBtn">Send ↑</button>
@@ -145,13 +153,14 @@ async function uploadFile(file, onProgress){
  }
  return {uploadId, name:file.name, size:file.size, type:file.type || "application/octet-stream"};
 }
-async function requestAI(promptText, provider, effort, uploadedFiles, history, onToken){
+async function requestAI(promptText, provider, model, effort, uploadedFiles, history, onToken){
  const response = await fetch(CHAT_ENDPOINT, {
   method:"POST",
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify({
    message:promptText,
    provider,
+   model: provider === "Google" ? model : "",
    effort,
    // Send the user's text and completed-file references together in one request.
    attachments:uploadedFiles,
@@ -184,7 +193,7 @@ async function send(){
  const fileNames=selectedFiles.map(f=>({name:f.name,size:f.size}));
  const promptText=text||"Please review the attached file(s).";
  addMessage("user",promptText,fileNames);$("prompt").value="";if(current())current().draft="";save();attachments=[];renderAttachments();
- const provider=$("provider").value,effort=$("effort").value;
+ const provider=$("provider").value,model=$("model").value,effort=$("effort").value;
  const cAtSend=current();const history=(cAtSend?.messages||[]).slice(0,-1).slice(-30).map(m=>({role:m.role,content:m.content}));
  const activity=showActivity();
  $("sendBtn").disabled=true;$("sendBtn").textContent=selectedFiles.length?"Uploading…":"Working…";
@@ -211,7 +220,7 @@ async function send(){
   const replyBubble=document.createElement("div");replyBubble.className="bubble";replyRow.append(replyAvatar,replyBubble);$("chat").appendChild(replyRow);
   $("chat").scrollTop=$("chat").scrollHeight;
   const c=current();const assistantMessage={role:"assistant",content:"",files:[]};if(c){c.messages.push(assistantMessage);save()}
-  const reply=await requestAI(promptText,provider,effort,contextFiles,history,(_piece,fullText)=>{
+  const reply=await requestAI(promptText,provider,model,effort,contextFiles,history,(_piece,fullText)=>{
    replyBubble.textContent=fullText;assistantMessage.content=fullText;save();$("chat").scrollTop=$("chat").scrollHeight;
   });
   assistantMessage.content=reply;save();renderHistory();renderChat();
@@ -227,6 +236,7 @@ async function send(){
  }
 }
 function renderAttachments(){$("attachmentList").innerHTML="";attachments.forEach((f,i)=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=f.name+" ("+formatFileSize(f.size)+") ×";chip.title="Tap to remove";chip.style.cursor="pointer";chip.onclick=()=>{attachments.splice(i,1);renderAttachments()};$("attachmentList").appendChild(chip)})}
+$("provider").addEventListener("change",()=>{$("model").classList.toggle("hidden",$("provider").value!=="Google")});
 $("newChat").onclick=newChat;$("sendBtn").onclick=send;
 $("prompt").addEventListener("input",()=>{const c=current();if(c){c.draft=$("prompt").value;save()}});
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
