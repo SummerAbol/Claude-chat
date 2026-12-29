@@ -1,1 +1,61 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClaudeChat</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f5f0e8;color:#292722}
+header{padding:18px;background:#fffdf9;border-bottom:1px solid #ddd;display:flex;justify-content:space-between}
+h1{color:#d97745}
+main{max-width:750px;margin:70px auto;padding:20px;text-align:center}
+#messages{display:flex;flex-direction:column;gap:12px;text-align:left}
+.message{padding:14px;border-radius:14px;max-width:85%;white-space:pre-wrap}
+.user{background:#eee7dc;align-self:flex-end}
+.bot{background:white;border:1px solid #ddd;align-self:flex-start}
+form{display:flex;gap:8px;margin-top:25px}
+textarea{flex:1;padding:14px;border:1px solid #ddd;border-radius:12px;font:inherit}
+button{background:#d97745;color:white;border:0;padding:12px 18px;border-radius:12px}
+</style>
+</head>
+<body>
+<header>
+<strong>ClaudeChat</strong>
+<button onclick="newChat()">New Chat</button>
+</header>
+<main>
+<h1>What can I help you with?</h1>
+<p>Your personal AI chat demo.</p>
+<div id="messages"></div>
+<form id="form">
+<textarea id="prompt" placeholder="Message ClaudeChat..." rows="2"></textarea>
+<button type="submit">Send</button>
+</form>
+<p><small>Demo mode: responses are simulated, not real Claude AI.</small></p>
+</main>
+<script>
+const messages=document.getElementById("messages");
+const promptBox=document.getElementById("prompt");
+document.getElementById("form").addEventListener("submit",function(e){
+e.preventDefault();
+const text=promptBox.value.trim();
+if(!text)return;
+addMessage(text,"user");
+promptBox.value="";
+setTimeout(()=>{
+addMessage("Thanks for your message! This is a ClaudeChat demo. The interface is working, but it is not connected to Claude AI yet.","bot");
+},400);
+});
+function addMessage(text,type){
+const div=document.createElement("div");
+div.className="message "+type;
+div.textContent=text;
+messages.appendChild(div);
+}
+function newChat(){messages.innerHTML="";}
+</script>
+</body>
+</html>
+
