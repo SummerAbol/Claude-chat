@@ -65,14 +65,34 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     if (!message) return res.status(400).json({ error: "A non-empty message is required." });
     if (message.length > 30000) return res.status(413).json({ error: "Message is too long (30,000 characters maximum)." });
 
-    // Use the standard Gemini generateContent API. Keep model selection server-controlled.
-    const result = await ai.models.generateContent({
-      model: MODEL,
-      contents: message,
-      config: { maxOutputTokens: 2048 },
-    });
+    // Retry temporary Gemini overloads and transient server errors.
+    // Normal successful requests are not delayed by the retry logic.
+    const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+    let result;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        result = await ai.models.generateContent({
+          model: MODEL,
+          contents: message,
+          // A smaller output cap helps short answers return sooner.
+          config: { maxOutputTokens: 1024 },
+        });
+        break;
+      } catch (error) {
+        const errorStatus = Number(error?.status || error?.error?.code);
+        const shouldRetry = retryableStatuses.has(errorStatus) && attempt < 2;
+        console.error("Gemini request attempt failed:", {
+          attempt: attempt + 1,
+          status: errorStatus || "unknown",
+          message: error?.message || String(error),
+        });
+        if (!shouldRetry) throw error;
+        const delayMs = 700 * (2 ** attempt);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
 
-    const reply = result.text || "";
+    const reply = result?.text || "";
     if (!reply) return res.status(502).json({ error: "Gemini returned an empty response." });
 
     return res.json({
