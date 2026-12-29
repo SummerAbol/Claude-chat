@@ -41,9 +41,9 @@
           <input id="fileInput" type="file" multiple class="hidden" accept="*/*">
           <div class="selectors">
             <select id="provider" aria-label="Provider">
-              <option value="Google" selected>Google Gemini</option><option value="Claude">Claude</option><option value="OpenAI">OpenAI</option><option value="DeepSeek">DeepSeek</option><option value="Meta">Meta Llama</option><option value="Fable">Fable</option><option value="Custom">Custom</option>
+              <option value="Google" selected>Google Gemini</option><option value="Claude">Anthropic Claude</option><option value="OpenAI">OpenAI</option><option value="DeepSeek">DeepSeek</option><option value="Meta">Meta Model API</option><option value="Custom">Custom OpenAI-compatible API</option>
             </select>
-            <select id="model" aria-label="Model"></select>
+            <input id="model" aria-label="Model ID" list="modelOptions" placeholder="Model ID (use exact provider ID)" autocomplete="off"><datalist id="modelOptions"></datalist>
             <select id="effort" aria-label="Effort level"><option>Low</option><option>Medium</option><option selected>High</option><option>Max</option><option>Ultra</option></select>
           </div>
           <button class="send-btn" id="sendBtn">Send ↑</button>
@@ -58,15 +58,7 @@
 (() => {
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = "claudechat-ultra-v1";
-const models = {
- Claude:["Claude Haiku","Claude Sonnet","Claude Opus","Claude Opus 5.6 (custom placeholder)"],
- OpenAI:["GPT-6","GPT-5.6","GPT-5.5","GPT-4o"],
- Google:["Gemini Flash","Gemini Pro","Gemini Ultra"],
- DeepSeek:["DeepSeek Chat","DeepSeek Reasoner"],
- Meta:["Llama 4 Scout","Llama 4 Maverick","Llama 3.3"],
- Fable:["Fable 5.2 (custom placeholder)","Fable Custom"],
- Custom:["Custom model ID…"]
-};
+const modelExamples = { Google:["gemini-3.8-flash"], Claude:[], OpenAI:[], DeepSeek:[], Meta:[], Custom:[] };
 let conversations = [], currentId = null, attachments = [], savedItems = [];
 const SAVED_KEY = "claudechat-saved-text-v1";
 const id = () => "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -123,7 +115,7 @@ function updateActivity(card,stage,done=false){
  if(done)card.classList.add("done");
  $("chat").scrollTop=$("chat").scrollHeight;
 }
-function updateModels(){const p=$("provider").value;const m=$("model");m.innerHTML="";models[p].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;m.appendChild(o)});if(p==="Custom"){const o=document.createElement("option");o.value="__custom__";o.textContent="Enter custom model ID…";m.appendChild(o)}}
+function updateModels(){const p=$("provider").value;const list=$("modelOptions");list.innerHTML="";(modelExamples[p]||[]).forEach(name=>{const o=document.createElement("option");o.value=name;list.appendChild(o)});$("model").value=p==="Google"?"gemini-3.8-flash":"";$("model").placeholder=p==="Google"?"Gemini model ID":"Enter exact model ID from "+p;}
 // Same-origin endpoints by default. Change these paths to match your own backend.
 const CHAT_ENDPOINT = "https://claude-chat-production-11dc170b.up.railway.app/api/chat";
 const UPLOAD_ENDPOINT = "https://claude-chat-production-11dc170b.up.railway.app/api/uploads/chunk";
@@ -196,7 +188,7 @@ async function send(){
  const fileNames=selectedFiles.map(f=>({name:f.name,size:f.size}));
  const promptText=text||"Please review the attached file(s).";
  addMessage("user",promptText,fileNames);$("prompt").value="";if(current())current().draft="";save();attachments=[];renderAttachments();
- const provider=$("provider").value,model=$("model").value,effort=$("effort").value;
+ const provider=$("provider").value,model=$("model").value.trim(),effort=$("effort").value;
  const cAtSend=current();const history=(cAtSend?.messages||[]).slice(0,-1).slice(-30).map(m=>({role:m.role,content:m.content}));
  const activity=showActivity();
  $("sendBtn").disabled=true;$("sendBtn").textContent=selectedFiles.length?"Uploading…":"Working…";
