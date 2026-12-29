@@ -240,9 +240,12 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       parts.push({ text: "\nAttachment processing notes: " + skippedFiles.join("; ") });
     }
 
+    parts.push({ text: "\\n\\nFILE CREATION INSTRUCTIONS: When the user asks you to create, make, generate, or provide a file, create complete file contents for text-based or source-code formats. Emit each file outside Markdown code fences using exactly: [[CLAUDECHAT_FILE: filename.ext]] then the complete raw file contents, then [[/CLAUDECHAT_FILE]]. Use safe descriptive filenames and correct extensions. Emit multiple blocks for multi-file projects. Keep explanations outside file blocks. Never pretend text output is a compiled APK, EXE, or other binary; for binary builds, provide complete source/project files and explain that compilation requires the relevant build toolchain and signing credentials. Do not omit important sections or use ellipses unless essential information is missing." });
+
     // Select the requested model provider. Credentials are stored only in Railway variables.
     const provider = String(req.body?.provider || "Google");
     const requestedModel = typeof req.body?.model === "string" ? req.body.model.trim() : "";
+    const webSearch = req.body?.webSearch === true;
     const modelDefaults = { Google: process.env.GEMINI_MODEL || "gemini-3.8-flash", Claude: process.env.ANTHROPIC_MODEL || "", OpenAI: process.env.OPENAI_MODEL || "", DeepSeek: process.env.DEEPSEEK_MODEL || "", Meta: process.env.META_MODEL || "", Custom: process.env.CUSTOM_MODEL || "" };
     const model = requestedModel || modelDefaults[provider];
     if (!["Google","Claude","OpenAI","DeepSeek","Meta","Custom"].includes(provider)) return res.status(400).json({ error: "Unsupported provider." });
@@ -264,7 +267,12 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     if (provider === "Google") {
       let stream;
       for (let attempt = 0; attempt < 3; attempt++) {
-        try { stream = await ai.models.generateContentStream({ model, contents: [...safeHistory, { role: "user", parts }], config: { maxOutputTokens: 8192 } }); break; }
+        try {
+          const geminiConfig = { maxOutputTokens: 8192 };
+          if (webSearch) geminiConfig.tools = [{ googleSearch: {} }];
+          stream = await ai.models.generateContentStream({ model, contents: [...safeHistory, { role: "user", parts }], config: geminiConfig });
+          break;
+        }
         catch (error) {
           const status = Number(error?.status || error?.code || error?.error?.code);
           if (![429,500,502,503,504].includes(status) || attempt === 2) throw error;
@@ -276,8 +284,17 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
         }
       }
       let sent = false;
-      for await (const chunk of stream) { const token = chunk.text || ""; if (token) { sent = true; res.write(token); } }
+      const sources = new Map();
+      for await (const chunk of stream) {
+        const token = chunk.text || "";
+        if (token) { sent = true; res.write(token); }
+        const grounding = chunk.candidates?.[0]?.groundingMetadata;
+        for (const source of grounding?.groundingChunks || []) {
+          if (source.web?.uri && !sources.has(source.web.uri)) sources.set(source.web.uri, source.web.title || source.web.uri);
+        }
+      }
       if (!sent) return res.end("Gemini returned an empty response.");
+      if (webSearch && sources.size) res.write("\\n\\nSources:\\n" + [...sources].map(([uri,title]) => "- " + title + ": " + uri).join("\\n"));
       return res.end();
     }
     const config = apiConfig[provider];
