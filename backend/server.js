@@ -80,16 +80,13 @@ app.get("/health", (_req, res) => {
 
 app.post("/api/chat", chatLimiter, async (req, res) => {
   try {
-    if (!ai) {
-      return res.status(503).json({ error: "Gemini API is not configured. Add GEMINI_API_KEY to the Railway service variables, then redeploy." });
-    }
     const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
     if (!message) return res.status(400).json({ error: "A non-empty message is required." });
     if (message.length > 30000) return res.status(413).json({ error: "Message is too long (30,000 characters maximum)." });
 
     // Load completed uploads from the server-side upload directory.
     // Text/code files are included as readable context. PDFs and images are
-    // sent as Gemini inline data when they fit within the safe inline limit.
+    // Gemini receives native inline PDF/image data. Other providers receive extracted text and supported image data.
     const attachments = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
     if (attachments.length > 10) return res.status(400).json({ error: "Attach no more than 10 files per message." });
 
