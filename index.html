@@ -44,17 +44,21 @@
               <option value="Google" selected>Google Gemini</option><option value="Claude">Anthropic Claude</option><option value="OpenAI">OpenAI</option><option value="DeepSeek">DeepSeek</option><option value="Meta">Meta Model API</option><option value="Custom">Custom OpenAI-compatible API</option>
             </select>
             <select id="model" aria-label="Gemini model" title="Gemini model">
-              <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash</option>
-              <option value="gemini-4-argon">Ultra · Gemini 4 Argon</option>
-              <option value="gemini-4-hydrogen">Pro · Gemini 4 Hydrogen</option>
-              <option value="gemini-4-carbon">Pro+ · Gemini 4 Carbon</option>
-              <option value="gemini-4-neon">Gemini 4 Neon</option>
-              <option value="gemini-helium">Gemini Helium</option>
+              <option value="gemini-3.8-flash" selected>Gemini 3.8 Flash (gemini-3.8-flash)</option>
+              <option value="gemini-4-argon">Ultra · Gemini 4 Argon (gemini-4-argon)</option>
+              <option value="gemini-4-hydrogen">Pro · Gemini 4 Hydrogen (gemini-4-hydrogen)</option>
+              <option value="gemini-4-carbon">Pro+ · Gemini 4 Carbon (gemini-4-carbon)</option>
+              <option value="gemini-4-neon">Gemini 4 Neon (gemini-4-neon)</option>
+              <option value="gemini-helium">Gemini Helium (gemini-helium)</option>
             </select>
             <select id="effort" aria-label="Effort level"><option>Low</option><option>Medium</option><option selected>High</option><option>Max</option><option>Ultra</option></select>
           </div>
           <button class="send-btn" id="sendBtn">Send ↑</button>
         </div>
+        <div id="modelDescription" style="margin-top:9px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:12px;line-height:1.45">
+          <strong style="color:var(--text)">Gemini 3.8 Flash</strong> — A fast, efficient model for coding, autonomous agents, and everyday complex workflows. Choose it when you want a balance of speed, capability, and cost.
+        </div>
+        <div style="margin-top:5px;color:var(--muted);font-size:10px">“Ultra”, “Pro”, and “Pro+” are ClaudeChat labels; the model IDs in parentheses are the actual API model identifiers. Availability depends on your Google API account, region, and billing access.</div>
       </div>
       <div class="hint" id="hint">Requests go to your configured backend. Files upload in 8 MB chunks (up to 2 GB). Text/code, PDFs, and images have content-reading support within size limits; other formats may be stored without being analyzed.</div>
     </div>
@@ -236,7 +240,21 @@ async function send(){
  }
 }
 function renderAttachments(){$("attachmentList").innerHTML="";attachments.forEach((f,i)=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=f.name+" ("+formatFileSize(f.size)+") ×";chip.title="Tap to remove";chip.style.cursor="pointer";chip.onclick=()=>{attachments.splice(i,1);renderAttachments()};$("attachmentList").appendChild(chip)})}
-$("provider").addEventListener("change",()=>{$("model").classList.toggle("hidden",$("provider").value!=="Google")});
+const geminiModelDescriptions = {
+ "gemini-3.8-flash": "<strong style='color:var(--text)'>Gemini 3.8 Flash</strong> — A fast, efficient model for coding, autonomous agents, and complex everyday workflows. Use it when you want strong capability with responsive performance.",
+ "gemini-4-argon": "<strong style='color:var(--text)'>Ultra · Gemini 4 Argon</strong> — A frontier reasoning model for difficult, multi-step real-world work across coding, research, finance, legal analysis, cybersecurity, and science. Use it when a task needs careful reasoning and broad problem-solving.",
+ "gemini-4-hydrogen": "<strong style='color:var(--text)'>Pro · Gemini 4 Hydrogen</strong> — A fast, general-purpose model for everyday coding, tool use, multimodal analysis, and worker-agent tasks. Use it for regular development and quick implementation work.",
+ "gemini-4-carbon": "<strong style='color:var(--text)'>Pro+ · Gemini 4 Carbon</strong> — Google's deepest-reasoning option in this list, designed for the hardest long-running engineering, scientific, financial, and legal problems. Use it when answer quality and depth matter more than speed; API access may be restricted or paid.",
+ "gemini-4-neon": "<strong style='color:var(--text)'>Gemini 4 Neon</strong> — Built for complex coding, analytical reasoning, and multi-step agent workflows with a strong balance of depth, speed, and efficiency. Use it for building apps, debugging, and production-style coding tasks.",
+ "gemini-helium": "<strong style='color:var(--text)'>Gemini Helium</strong> — A fast, efficient model for high-volume coding, document work, video understanding, and parallel subagents. Use it for quick edits, summaries, file work, and smaller tasks; hand harder work to Neon or Carbon."
+};
+function updateModelDescription(){
+ const model=$("model").value;
+ $("modelDescription").innerHTML=geminiModelDescriptions[model]||"Choose a Gemini model to see what it is best at.";
+}
+$("model").addEventListener("change",updateModelDescription);
+$("provider").addEventListener("change",()=>{$("model").classList.toggle("hidden",$("provider").value!=="Google");$("modelDescription").classList.toggle("hidden",$("provider").value!=="Google")});
+updateModelDescription();
 $("newChat").onclick=newChat;$("sendBtn").onclick=send;
 $("prompt").addEventListener("input",()=>{const c=current();if(c){c.draft=$("prompt").value;save()}});
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
