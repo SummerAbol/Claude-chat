@@ -69,6 +69,13 @@ const models = {
 };
 let conversations = [], currentId = null, attachments = [];
 const id = () => "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function formatFileSize(bytes){
+ if(!Number.isFinite(bytes)||bytes<0)return "";
+ if(bytes<1024)return bytes+" B";
+ if(bytes<1024**2)return (bytes/1024).toFixed(1)+" KB";
+ if(bytes<1024**3)return (bytes/1024**2).toFixed(1)+" MB";
+ return (bytes/1024**3).toFixed(2)+" GB";
+}
 function load(){try{conversations=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]")}catch{conversations=[]}if(!Array.isArray(conversations))conversations=[];}
 function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations))}catch(e){console.warn("Could not save chat history",e)}}
 function current(){return conversations.find(c=>c.id===currentId)}
@@ -85,7 +92,7 @@ function renderChat(){
   const row=document.createElement("div");row.className="message "+m.role;
   if(m.role==="assistant"){const av=document.createElement("div");av.className="avatar";av.textContent="✳";row.appendChild(av)}
   const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=m.content;
-  if(m.files?.length){const list=document.createElement("div");list.className="attachments";m.files.forEach(f=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=f;list.appendChild(chip)});bubble.appendChild(list)}
+  if(m.files?.length){const list=document.createElement("div");list.className="attachments";m.files.forEach(f=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=typeof f==="string"?f:f.name+(f.size!=null?" ("+formatFileSize(f.size)+")":"");list.appendChild(chip)});bubble.appendChild(list)}
   row.appendChild(bubble);$("chat").appendChild(row);
  });
  $("chat").scrollTop=$("chat").scrollHeight;
@@ -180,7 +187,7 @@ async function send(){
  const text=$("prompt").value.trim();if(!text&&!attachments.length)return;
  if(!currentId)newChat();
  const selectedFiles=[...attachments];
- const fileNames=selectedFiles.map(f=>f.name);
+ const fileNames=selectedFiles.map(f=>({name:f.name,size:f.size}));
  const promptText=text||"Please review the attached file(s).";
  addMessage("user",promptText,fileNames);$("prompt").value="";attachments=[];renderAttachments();
  const provider=$("provider").value,model=$("model").value,effort=$("effort").value;
@@ -219,7 +226,7 @@ async function send(){
   $("sendBtn").disabled=false;$("sendBtn").textContent="Send ↑";
  }
 }
-function renderAttachments(){$("attachmentList").innerHTML="";attachments.forEach((f,i)=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=f.name+" ("+(f.size>=1024**3?(f.size/1024**3).toFixed(2)+" GB":(f.size/1024**2).toFixed(1)+" MB")+") ×";chip.title="Tap to remove";chip.style.cursor="pointer";chip.onclick=()=>{attachments.splice(i,1);renderAttachments()};$("attachmentList").appendChild(chip)})}
+function renderAttachments(){$("attachmentList").innerHTML="";attachments.forEach((f,i)=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=f.name+" ("+formatFileSize(f.size)+") ×";chip.title="Tap to remove";chip.style.cursor="pointer";chip.onclick=()=>{attachments.splice(i,1);renderAttachments()};$("attachmentList").appendChild(chip)})}
 $("newChat").onclick=newChat;$("sendBtn").onclick=send;
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
 $("provider").onchange=updateModels;
