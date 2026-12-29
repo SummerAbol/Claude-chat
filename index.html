@@ -210,6 +210,10 @@ async function send(){
     $("hint").textContent=`Uploading ${file.name}: ${percent}%`;
    }));
   }
+  const activeChat=current();
+  if(activeChat&&uploadedFiles.length){const lastUser=[...activeChat.messages].reverse().find(m=>m.role==="user");if(lastUser){lastUser.fileRefs=uploadedFiles;save()}}
+  const priorFileRefs=(cAtSend?.messages||[]).slice(-30).flatMap(m=>m.fileRefs||[]);
+  const contextFiles=[...new Map([...priorFileRefs,...uploadedFiles].map(file=>[file.uploadId,file])).values()].slice(-10);
   updateActivity(activity,1);
   $("sendBtn").textContent="Working…";
   $("hint").textContent="The AI is working on your request…";
@@ -219,7 +223,7 @@ async function send(){
   const replyBubble=document.createElement("div");replyBubble.className="bubble";replyRow.append(replyAvatar,replyBubble);$("chat").appendChild(replyRow);
   $("chat").scrollTop=$("chat").scrollHeight;
   const c=current();const assistantMessage={role:"assistant",content:"",files:[]};if(c){c.messages.push(assistantMessage);save()}
-  const reply=await requestAI(promptText,provider,model,effort,uploadedFiles,history,(_piece,fullText)=>{
+  const reply=await requestAI(promptText,provider,model,effort,contextFiles,history,(_piece,fullText)=>{
    replyBubble.textContent=fullText;assistantMessage.content=fullText;save();$("chat").scrollTop=$("chat").scrollHeight;
   });
   assistantMessage.content=reply;save();renderHistory();renderChat();
