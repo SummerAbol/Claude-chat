@@ -113,7 +113,7 @@ function renderChat(){
   if(artifacts.length){const note=document.createElement("div");note.className="artifact-note";note.textContent="Generated file"+(artifacts.length===1?"":"s")+": "+artifacts.map(file=>file.name).join(", ")+" — use Download files below.";bubble.appendChild(note)}
   if(m.files?.length){const list=document.createElement("div");list.className="attachments";m.files.forEach(f=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=typeof f==="string"?f:f.name+(f.size!=null?" ("+formatFileSize(f.size)+")":"");list.appendChild(chip)});bubble.appendChild(list)}
   body.appendChild(bubble);row.appendChild(body);$("chat").appendChild(row);
-  if(m.content.length>1100){bubble.classList.add("collapsed");const fold=document.createElement("button");fold.className="message-fold";fold.textContent="◉ Show full message";fold.onclick=()=>{const collapsed=bubble.classList.toggle("collapsed");fold.textContent=collapsed?"◉ Show full message":"◉ Hide message"};body.appendChild(fold)}
+  if(m.content.length>1100){bubble.classList.add("collapsed");const fold=document.createElement("button");fold.className="message-fold";fold.textContent="👁 Show full message";fold.onclick=()=>{const collapsed=bubble.classList.toggle("collapsed");fold.textContent=collapsed?"👁 Show full message":"👁 Hide message"};body.appendChild(fold)}
   addMessageActions(row,m, c.messages.indexOf(m));
  });
  $("chat").scrollTop=$("chat").scrollHeight;
