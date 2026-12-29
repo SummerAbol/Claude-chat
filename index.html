@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f5f0">
+<title>ClaudeChat Ultra</title>
+<style>
+:root{color-scheme:light;--bg:#f7f5f0;--panel:#fffefa;--panel2:#f0eee8;--text:#292923;--muted:#77776d;--line:#e5e2d9;--accent:#c46b45;--accent2:#a95332;--user:#eee9df;--shadow:0 8px 30px #312b1c0a}
+[data-theme="dark"]{color-scheme:dark;--bg:#1d1e1b;--panel:#252722;--panel2:#30322b;--text:#eeeDE6;--muted:#a5a69a;--line:#3a3d34;--accent:#d88a64;--accent2:#e4a17e;--user:#34362f;--shadow:0 8px 30px #0003}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,select,textarea,input{font:inherit}button{cursor:pointer}.app{min-height:100dvh;display:grid;grid-template-columns:270px 1fr}.sidebar{background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:18px}.brand{display:flex;align-items:center;gap:10px;padding:3px 8px 10px;font-weight:700;font-size:18px;letter-spacing:-.4px}.brand-mark{width:31px;height:31px;border-radius:11px;background:var(--accent);color:white;display:grid;place-items:center;font-weight:800}.new-chat{border:1px solid var(--line);background:var(--panel);color:var(--text);padding:11px 13px;border-radius:12px;text-align:left}.new-chat:hover,.history-item:hover,.icon-btn:hover{background:var(--panel2)}.side-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;padding:0 9px}.history{display:flex;flex-direction:column;gap:4px;overflow:auto}.history-item{border:0;background:transparent;color:var(--text);border-radius:9px;padding:9px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.history-item.active{background:var(--panel2)}.sidebar-bottom{margin-top:auto;display:grid;gap:10px}.demo-note{font-size:11px;color:var(--muted);padding:10px;border:1px solid var(--line);border-radius:10px}.main{min-width:0;display:flex;flex-direction:column;min-height:100dvh}.topbar{height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,4vw,52px);border-bottom:1px solid var(--line);background:var(--bg)}.top-title{font-weight:650}.top-actions{display:flex;gap:8px}.icon-btn{border:1px solid var(--line);background:var(--panel);color:var(--text);width:38px;height:38px;border-radius:11px}.workspace{width:min(850px,100%);margin:0 auto;padding:34px 22px 22px;display:flex;flex-direction:column;flex:1}.welcome{text-align:center;margin:auto auto 34px;max-width:620px}.welcome .spark{font-size:28px;color:var(--accent)}h1{font-size:clamp(27px,4vw,38px);line-height:1.15;letter-spacing:-1.4px;margin:10px 0}.welcome p{color:var(--muted);margin:8px 0}.chat{display:flex;flex-direction:column;gap:22px;padding-bottom:22px}.message{display:flex;gap:12px;max-width:100%}.message.user{justify-content:flex-end}.avatar{width:29px;height:29px;border-radius:10px;background:var(--panel2);display:grid;place-items:center;flex:0 0 auto;font-size:13px}.bubble{max-width:min(690px,88%);padding:12px 15px;border-radius:16px;background:var(--panel);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}.user .bubble{background:var(--user)}.bubble p{margin:0 0 9px}.bubble p:last-child{margin:0}.attachments{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.file-chip{font-size:12px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;color:var(--muted)}.composer-wrap{position:sticky;bottom:0;padding:12px 0 6px;background:linear-gradient(transparent,var(--bg) 18%)}.composer{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:11px;box-shadow:var(--shadow)}textarea{width:100%;resize:vertical;min-height:64px;max-height:220px;border:0;outline:0;background:transparent;color:var(--text);padding:5px 6px}.composer-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tool-btn,.send-btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:8px 11px;font-size:13px}.send-btn{margin-left:auto;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650;padding:8px 17px}.send-btn:hover{background:var(--accent2)}.selectors{display:flex;gap:7px;flex-wrap:wrap}.selectors select{max-width:175px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;background:var(--panel);color:var(--text);font-size:12px}.hint{text-align:center;color:var(--muted);font-size:11px;margin-top:10px}.hidden{display:none!important}.empty-history{padding:8px 9px;color:var(--muted);font-size:13px}.mobile-menu{display:none}.settings-panel{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.status{font-size:11px;color:var(--muted);padding:5px 8px;border-radius:7px;background:var(--panel2)}
+@media(max-width:760px){.app{grid-template-columns:1fr}.sidebar{position:fixed;z-index:5;inset:0 auto 0 0;width:280px;transform:translateX(-105%);transition:transform .2s;box-shadow:var(--shadow)}.sidebar.open{transform:translateX(0)}.mobile-menu{display:inline-grid;place-items:center}.topbar{height:60px}.workspace{padding:25px 14px 14px}.welcome{margin-top:38px}.selectors select{max-width:calc(50vw - 25px)}.bubble{max-width:92%}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><span class="brand-mark">C</span> ClaudeChat <span style="font-size:10px;color:var(--accent);font-weight:700">ULTRA</span></div>
+  <button class="new-chat" id="newChat">＋ &nbsp; New chat</button>
+  <div class="side-label">Recent chats</div>
+  <nav class="history" id="history"></nav>
+  <div class="sidebar-bottom">
+    <div class="demo-note"><strong id="backendLabel">Backend mode</strong><br>This page sends chat requests only to your own server. Provider API keys stay on the server.</div>
+    <button class="tool-btn" id="clearHistory">Clear chat history</button>
+  </div>
+</aside>
+<main class="main">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:10px"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="Open menu">☰</button><div class="top-title">ClaudeChat <span style="color:var(--muted);font-weight:400">/ Ultra</span></div></div>
+    <div class="top-actions"><span class="status" id="modeStatus">Own backend</span><button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">☾</button></div>
+  </header>
+  <section class="workspace">
+    <div class="welcome" id="welcome"><div class="spark">✳</div><h1>What would you like to explore?</h1><p>A thoughtful space for ideas, questions, and getting things done.</p></div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="composer-wrap">
+      <div class="composer">
+        <textarea id="prompt" placeholder="Message ClaudeChat..." aria-label="Message"></textarea>
+        <div class="attachments" id="attachmentList"></div>
+        <div class="composer-tools">
+          <button class="tool-btn" id="attachBtn">＋ Attach files</button>
+          <input id="fileInput" type="file" multiple class="hidden" accept=".txt,.md,.csv,.json,.html,.css,.js,.py,.xml,.log,.yaml,.yml,.pdf,.png,.jpg,.jpeg,.webp">
+          <div class="selectors">
+            <select id="provider" aria-label="Provider">
+              <option value="Claude">Claude</option><option value="OpenAI">OpenAI</option><option value="Google">Google Gemini</option><option value="DeepSeek">DeepSeek</option><option value="Meta">Meta Llama</option><option value="Fable">Fable</option><option value="Custom">Custom</option>
+            </select>
+            <select id="model" aria-label="Model"></select>
+            <select id="effort" aria-label="Effort level"><option>Low</option><option>Medium</option><option selected>High</option><option>Max</option><option>Ultra</option></select>
+          </div>
+          <button class="send-btn" id="sendBtn">Send ↑</button>
+        </div>
+      </div>
+      <div class="hint" id="hint">Requests go to your configured backend. Large files upload in 8 MB chunks (up to 2 GB per file); your server must support chunk assembly.</div>
+    </div>
+  </section>
+</main>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const STORAGE_KEY = "claudechat-ultra-v1";
+const models = {
+ Claude:["Claude Haiku","Claude Sonnet","Claude Opus","Claude Opus 5.6 (custom placeholder)"],
+ OpenAI:["GPT-6","GPT-5.6","GPT-5.5","GPT-4o"],
+ Google:["Gemini Flash","Gemini Pro","Gemini Ultra"],
+ DeepSeek:["DeepSeek Chat","DeepSeek Reasoner"],
+ Meta:["Llama 4 Scout","Llama 4 Maverick","Llama 3.3"],
+ Fable:["Fable 5.2 (custom placeholder)","Fable Custom"],
+ Custom:["Custom model ID…"]
+};
+let conversations = [], currentId = null, attachments = [];
+const id = () => "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function load(){try{conversations=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]")}catch{conversations=[]}if(!Array.isArray(conversations))conversations=[];}
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations))}catch(e){console.warn("Could not save chat history",e)}}
+function current(){return conversations.find(c=>c.id===currentId)}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function renderHistory(){
+ const host=$("history");host.innerHTML="";
+ if(!conversations.length){host.innerHTML='<div class="empty-history">Your conversations will appear here.</div>';return}
+ [...conversations].reverse().forEach(c=>{const b=document.createElement("button");b.className="history-item"+(c.id===currentId?" active":"");b.textContent=c.title||"New conversation";b.title=b.textContent;b.onclick=()=>openChat(c.id);host.appendChild(b)});
+}
+function renderChat(){
+ const c=current();$("chat").innerHTML="";$("welcome").classList.toggle("hidden",!!(c&&c.messages.length));
+ if(!c)return;
+ c.messages.forEach(m=>{
+  const row=document.createElement("div");row.className="message "+m.role;
+  if(m.role==="assistant"){const av=document.createElement("div");av.className="avatar";av.textContent="✳";row.appendChild(av)}
+  const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=m.content;
+  if(m.files?.length){const list=document.createElement("div");list.className="attachments";m.files.forEach(f=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=f;list.appendChild(chip)});bubble.appendChild(list)}
+  row.appendChild(bubble);$("chat").appendChild(row);
+ });
+ $("chat").scrollTop=$("chat").scrollHeight;
+}
+function openChat(cid){currentId=cid;renderHistory();renderChat();$("sidebar").classList.remove("open")}
+function newChat(){const c={id:id(),title:"New conversation",created:Date.now(),messages:[]};conversations.push(c);currentId=c.id;save();renderHistory();renderChat();$("prompt").focus()}
+function addMessage(role,content,files=[]){
+ const c=current();if(!c)return;c.messages.push({role,content,files});
+ if(c.title==="New conversation"&&role==="user")c.title=content.slice(0,42)+(content.length>42?"…":"");
+ save();renderHistory();renderChat();
+}
+function updateModels(){const p=$("provider").value;const m=$("model");m.innerHTML="";models[p].forEach(name=>{const o=document.createElement("option");o.value=name;o.textContent=name;m.appendChild(o)});if(p==="Custom"){const o=document.createElement("option");o.value="__custom__";o.textContent="Enter custom model ID…";m.appendChild(o)}}
+// Same-origin endpoints by default. Change these paths to match your own backend.
+const CHAT_ENDPOINT = "/api/chat";
+const UPLOAD_ENDPOINT = "/api/uploads/chunk";
+const MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024; // 2 GiB per file
+const CHUNK_SIZE = 8 * 1024 * 1024; // 8 MiB per upload request
+
+async function uploadFile(file, onProgress){
+ const uploadId = id();
+ const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+ for(let chunkIndex=0; chunkIndex<totalChunks; chunkIndex++){
+  const start = chunkIndex * CHUNK_SIZE;
+  const chunk = file.slice(start, Math.min(start + CHUNK_SIZE, file.size));
+  const form = new FormData();
+  form.append("chunk", chunk, file.name + ".part");
+  form.append("uploadId", uploadId);
+  form.append("fileName", file.name);
+  form.append("fileSize", String(file.size));
+  form.append("chunkIndex", String(chunkIndex));
+  form.append("totalChunks", String(totalChunks));
+  const response = await fetch(UPLOAD_ENDPOINT, {method:"POST", body:form, credentials:"same-origin"});
+  if(!response.ok){
+   const detail = await response.text().catch(()=>"");
+   throw new Error(`Upload failed for ${file.name} (HTTP ${response.status}). ${detail.slice(0,300)}`);
+  }
+  onProgress(Math.min(100, Math.round(((chunkIndex+1)/totalChunks)*100)));
+ }
+ return {uploadId, name:file.name, size:file.size, type:file.type || "application/octet-stream"};
+}
+async function requestAI(promptText, provider, model, effort, uploadedFiles){
+ const response = await fetch(CHAT_ENDPOINT, {
+  method:"POST",
+  credentials:"same-origin",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   message:promptText,
+   provider,
+   model,
+   effort,
+   attachments:uploadedFiles
+  })
+ });
+ if(!response.ok){
+  const detail = await response.text().catch(()=>"");
+  throw new Error(`AI request failed (HTTP ${response.status}). ${detail.slice(0,500)}`);
+ }
+ const data = await response.json();
+ const reply = data.reply ?? data.message;
+ if(typeof reply !== "string") throw new Error("Your backend response must contain a string field named 'reply' (or 'message').");
+ return reply;
+}
+async function send(){
+ const text=$("prompt").value.trim();if(!text&&!attachments.length)return;
+ if(!currentId)newChat();
+ const selectedFiles=[...attachments];
+ const fileNames=selectedFiles.map(f=>f.name);
+ const promptText=text||"Please review the attached file(s).";
+ addMessage("user",promptText,fileNames);$("prompt").value="";attachments=[];renderAttachments();
+ const provider=$("provider").value,model=$("model").value,effort=$("effort").value;
+ $("sendBtn").disabled=true;$("sendBtn").textContent="Uploading…";
+ try{
+  const uploadedFiles=[];
+  for(let i=0;i<selectedFiles.length;i++){
+   const file=selectedFiles[i];
+   $("hint").textContent=`Uploading ${file.name} (${i+1}/${selectedFiles.length})…`;
+   uploadedFiles.push(await uploadFile(file, percent=>{
+    $("hint").textContent=`Uploading ${file.name}: ${percent}%`;
+   }));
+  }
+  $("sendBtn").textContent="Thinking…";
+  $("hint").textContent="Waiting for your AI backend…";
+  const reply=await requestAI(promptText,provider,model,effort,uploadedFiles);
+  addMessage("assistant",reply);
+  $("hint").textContent="Connected to your configured backend. Large files are sent through chunked upload.";
+ }catch(error){
+  addMessage("assistant","I couldn't get a response from your backend.\n\n"+error.message+"\n\nCheck that your server is running, that its endpoints match /api/chat and /api/uploads/chunk, and that it supports the upload contract described in the setup notes.");
+  $("hint").textContent="Backend request failed. Check your server and endpoint configuration.";
+ }finally{
+  $("sendBtn").disabled=false;$("sendBtn").textContent="Send ↑";
+ }
+}
+function renderAttachments(){$("attachmentList").innerHTML="";attachments.forEach((f,i)=>{const chip=document.createElement("span");chip.className="file-chip";chip.textContent=f.name+" ("+(f.size>=1024**3?(f.size/1024**3).toFixed(2)+" GB":(f.size/1024**2).toFixed(1)+" MB")+") ×";chip.title="Tap to remove";chip.style.cursor="pointer";chip.onclick=()=>{attachments.splice(i,1);renderAttachments()};$("attachmentList").appendChild(chip)})}
+$("newChat").onclick=newChat;$("sendBtn").onclick=send;
+$("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+$("provider").onchange=updateModels;
+$("attachBtn").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=e=>{
+ const chosen=[...e.target.files];
+ for(const f of chosen){
+  if(f.size>MAX_FILE_SIZE){alert(f.name+" is larger than 2 GB and was skipped.");continue}
+  attachments.push(f);
+ }
+ renderAttachments();e.target.value="";
+};
+$("themeBtn").onclick=()=>{const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("cc-theme",dark?"dark":"light");$("themeBtn").textContent=dark?"☀":"☾"};
+$("clearHistory").onclick=()=>{if(confirm("Delete all locally saved conversations?")){conversations=[];currentId=null;save();renderHistory();renderChat()}};
+$("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
+updateModels();load();
+const savedTheme=localStorage.getItem("cc-theme");if(savedTheme==="dark"){document.documentElement.dataset.theme="dark";$("themeBtn").textContent="☀"}
+if(conversations.length)openChat(conversations[conversations.length-1].id);else{renderHistory();renderChat()}
+})();
+</script>
+</body>
+</html>
