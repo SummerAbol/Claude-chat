@@ -21,9 +21,9 @@ Railway injects `PORT`; the server binds to `0.0.0.0`.
 
 1. Attach a Railway Volume to this service at `/app/data`. The upload directory must be on that volume.
 2. A volume must have at least 2 GiB plus headroom for one 2 GiB file. Verify your plan's available volume capacity before enabling large uploads.
-3. The chat route now reads common text/code formats (including TXT, Markdown, CSV, JSON, YAML, XML, HTML, CSS, JavaScript/TypeScript, Python, Java/Kotlin, C/C++, Rust, Go, SQL, TOML and logs) from completed uploads and includes their contents in the Gemini prompt. Text is capped at 120,000 characters per file.
+3. The chat route extracts and reads common text/code formats (TXT, Markdown, CSV, JSON, YAML, XML, HTML, CSS, JavaScript/TypeScript, Python, Java/Kotlin, C/C++, Rust, Go, SQL, TOML and logs), Word DOCX, Excel XLSX/XLS, PowerPoint PPTX, and OpenDocument ODT files. Extracted text is capped at 120,000 characters per file; document extraction is limited to 25 MiB per file.
 4. PDF and PNG/JPEG/WebP/GIF attachments are sent to Gemini as inline data only when each file is at most 15 MiB and the combined inline data is at most 20 MiB.
-5. Other binary formats and larger PDFs/images can still be uploaded and stored, but are not yet interpreted by the AI. ZIP/project extraction, APK builds, and arbitrary format conversion are not implemented.
+5. Unsupported binary formats, legacy DOC/PPT files, ZIP/project archives, and larger documents/images can still be uploaded and stored, but are not interpreted by the AI. ZIP/project extraction, APK builds, and arbitrary format conversion are not implemented.
 6. The current frontend only offers Gemini because the backend is configured for Gemini; other provider/model choices are not wired up.
 7. Uploads are not automatically deleted. Configure a persistent Railway Volume at /app/data and monitor its storage use.
 4. The existing static frontend calls same-origin `/api/chat` and `/api/uploads/chunk`. It must be updated to use the Railway domain before the GitHub Pages site can reach this separate service.
