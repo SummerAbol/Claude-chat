@@ -36,7 +36,7 @@ app.use(cors({
   methods: ["GET", "POST", "OPTIONS"],
   allowedHeaders: ["Content-Type"],
 }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "32mb" }));
 
 const chatLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -65,6 +65,59 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     if (!message) return res.status(400).json({ error: "A non-empty message is required." });
     if (message.length > 30000) return res.status(413).json({ error: "Message is too long (30,000 characters maximum)." });
 
+    // Load completed uploads from the server-side upload directory.
+    // Text/code files are included as readable context. PDFs and images are
+    // sent as Gemini inline data when they fit within the safe inline limit.
+    const attachments = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
+    if (attachments.length > 10) return res.status(400).json({ error: "Attach no more than 10 files per message." });
+
+    const parts = [{ text: message }];
+    const textExtensions = new Set([
+      ".txt", ".md", ".csv", ".json", ".yaml", ".yml", ".xml", ".html", ".htm",
+      ".css", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".java",
+      ".kt", ".kts", ".c", ".h", ".cc", ".cpp", ".hpp", ".rs", ".go", ".rb",
+      ".php", ".sh", ".sql", ".toml", ".ini", ".cfg", ".conf", ".log",
+      ".gradle", ".properties", ".swift", ".dart", ".vue", ".svelte"
+    ]);
+    const inlineMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"]);
+    const maxInlineFileBytes = 15 * 1024 * 1024;
+    let inlineBytes = 0;
+    const skippedFiles = [];
+
+    for (const item of attachments) {
+      const uploadId = item?.uploadId;
+      if (!safeId(uploadId)) {
+        skippedFiles.push(String(item?.name || "Unnamed file") + " (invalid upload reference)");
+        continue;
+      }
+      const dir = path.join(UPLOAD_ROOT, uploadId);
+      const metadata = JSON.parse(await readFile(path.join(dir, "metadata.json"), "utf8"));
+      if (metadata.uploadId !== uploadId) throw new Error("Upload metadata mismatch.");
+      const filePath = path.join(dir, safeName(metadata.fileName));
+      const fileStat = await stat(filePath);
+      if (fileStat.size !== metadata.fileSize) throw new Error("Uploaded file is incomplete.");
+      const ext = path.extname(metadata.fileName).toLowerCase();
+      const mimeType = String(item.type || "").toLowerCase();
+
+      if (textExtensions.has(ext)) {
+        const raw = await readFile(filePath, "utf8");
+        const excerpt = raw.slice(0, 120000);
+        parts.push({ text: `\n\n--- BEGIN ATTACHMENT: ${metadata.fileName} ---\n${excerpt}\n--- END ATTACHMENT: ${metadata.fileName} ---` });
+        if (raw.length > excerpt.length) skippedFiles.push(metadata.fileName + " (text was truncated to 120,000 characters)");
+      } else if (inlineMimeTypes.has(mimeType) && fileStat.size <= maxInlineFileBytes && inlineBytes + fileStat.size <= 20 * 1024 * 1024) {
+        const data = (await readFile(filePath)).toString("base64");
+        parts.push({ inlineData: { mimeType, data } });
+        inlineBytes += fileStat.size;
+        parts.push({ text: "The preceding attached file is " + metadata.fileName + "." });
+      } else {
+        skippedFiles.push(metadata.fileName + " (stored, but this file type/size is not yet readable by the AI)");
+      }
+    }
+
+    if (skippedFiles.length) {
+      parts.push({ text: "\nAttachment processing notes: " + skippedFiles.join("; ") });
+    }
+
     // Retry temporary Gemini overloads and transient server errors.
     // Normal successful requests are not delayed by the retry logic.
     const retryableStatuses = new Set([429, 500, 502, 503, 504]);
@@ -73,9 +126,8 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       try {
         result = await ai.models.generateContent({
           model: MODEL,
-          contents: message,
-          // A smaller output cap helps short answers return sooner.
-          config: { maxOutputTokens: 1024 },
+          contents: [{ role: "user", parts }],
+          config: { maxOutputTokens: 4096 },
         });
         break;
       } catch (error) {
