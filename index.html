@@ -144,10 +144,9 @@ async function uploadFile(file, onProgress){
  }
  return {uploadId, name:file.name, size:file.size, type:file.type || "application/octet-stream"};
 }
-async function requestAI(promptText, provider, model, effort, uploadedFiles){
+async function requestAI(promptText, provider, model, effort, uploadedFiles, onToken){
  const response = await fetch(CHAT_ENDPOINT, {
   method:"POST",
-  credentials:"same-origin",
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify({
    message:promptText,
@@ -162,10 +161,20 @@ async function requestAI(promptText, provider, model, effort, uploadedFiles){
   const detail = await response.text().catch(()=>"");
   throw new Error(`AI request failed (HTTP ${response.status}). ${detail.slice(0,500)}`);
  }
- const data = await response.json();
- const reply = data.reply ?? data.message;
- if(typeof reply !== "string") throw new Error("Your backend response must contain a string field named 'reply' (or 'message').");
- return reply;
+ if(!response.body) throw new Error("Streaming is not supported by this browser.");
+ const reader=response.body.getReader();
+ const decoder=new TextDecoder();
+ let fullText="";
+ while(true){
+  const {value,done}=await reader.read();
+  if(done)break;
+  const piece=decoder.decode(value,{stream:true});
+  if(piece){fullText+=piece;onToken(piece,fullText)}
+ }
+ const tail=decoder.decode();
+ if(tail){fullText+=tail;onToken(tail,fullText)}
+ if(!fullText.trim())throw new Error("Gemini returned an empty response.");
+ return fullText;
 }
 async function send(){
  const text=$("prompt").value.trim();if(!text&&!attachments.length)return;
@@ -191,9 +200,15 @@ async function send(){
   $("sendBtn").textContent="Working…";
   $("hint").textContent="The AI is working on your request…";
   updateActivity(activity,2);
-  const reply=await requestAI(promptText,provider,model,effort,uploadedFiles);
+  const replyRow=document.createElement("div");replyRow.className="message assistant";
+  const replyAvatar=document.createElement("div");replyAvatar.className="avatar";replyAvatar.textContent="✳";
+  const replyBubble=document.createElement("div");replyBubble.className="bubble";replyRow.append(replyAvatar,replyBubble);$("chat").appendChild(replyRow);
+  $("chat").scrollTop=$("chat").scrollHeight;
+  const reply=await requestAI(promptText,provider,model,effort,uploadedFiles,(_piece,fullText)=>{
+   replyBubble.textContent=fullText;$("chat").scrollTop=$("chat").scrollHeight;
+  });
   updateActivity(activity,2,true);
-  addMessage("assistant",reply);
+  const c=current();if(c){c.messages.push({role:"assistant",content:reply,files:[]});save();renderHistory()}
   $("hint").textContent="Response complete.";
  }catch(error){
   updateActivity(activity,2,true);
