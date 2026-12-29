@@ -38,7 +38,7 @@
         <div class="attachments" id="attachmentList"></div>
         <div class="composer-tools">
           <button class="tool-btn" id="attachBtn">＋ Attach files</button>
-          <input id="fileInput" type="file" multiple class="hidden" accept=".txt,.md,.csv,.json,.html,.css,.js,.py,.xml,.log,.yaml,.yml,.pdf,.png,.jpg,.jpeg,.webp">
+          <input id="fileInput" type="file" multiple class="hidden" accept="*/*">
           <div class="selectors">
             <select id="provider" aria-label="Provider">
               <option value="Google" selected>Google Gemini</option><option value="Claude">Claude</option><option value="OpenAI">OpenAI</option><option value="DeepSeek">DeepSeek</option><option value="Meta">Meta Llama</option><option value="Fable">Fable</option><option value="Custom">Custom</option>
@@ -49,7 +49,7 @@
           <button class="send-btn" id="sendBtn">Send ↑</button>
         </div>
       </div>
-      <div class="hint" id="hint">Requests go to your configured backend. Large files upload in 8 MB chunks (up to 2 GB per file); your server must support chunk assembly.</div>
+      <div class="hint" id="hint">Requests go to your configured backend. Files upload in 8 MB chunks (up to 2 GB). Text/code, PDFs, and images have content-reading support within size limits; other formats may be stored without being analyzed.</div>
     </div>
   </section>
 </main>
