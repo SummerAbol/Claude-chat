@@ -233,7 +233,11 @@ async function send(){
  }catch(error){
   updateActivity(activity,2,true);
   const cardTitle=activity.querySelector(".activity-title");if(cardTitle)cardTitle.textContent="Could not complete this request";
-  addMessage("assistant","I couldn't get a response from your backend.\n\n"+error.message+"\n\nPlease try again, or simplify the request if it is very large.");
+  const detail=String(error.message||error);
+  const quotaHelp=detail.includes("HTTP 429")||detail.includes("RESOURCE_EXHAUSTED");
+  addMessage("assistant",quotaHelp
+   ? "Gemini's API quota or rate limit has been reached. This is a Google AI Studio limit, not a Railway deployment failure.\\n\\n1. Check model limits: https://aistudio.google.com/usage?tab=rate-limit\\n2. Check billing and project spend caps: https://aistudio.google.com/usage?tab=billing\\n3. If only the selected model is limited, try another model enabled for your project. If the project-wide or daily quota is exhausted, wait for reset or adjust eligible billing/quota settings.\\n\\nBackend details: "+detail
+   : "I couldn't get a response from your backend.\\n\\n"+detail+"\\n\\nPlease try again, or simplify the request if it is very large.");
   $("hint").textContent="Request failed. Check the error above.";
  }finally{
   $("sendBtn").disabled=false;$("sendBtn").textContent="Send ↑";
