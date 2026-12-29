@@ -8,6 +8,9 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import mammoth from "mammoth";
+import * as XLSX from "xlsx";
+import AdmZip from "adm-zip";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -80,6 +83,8 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       ".gradle", ".properties", ".swift", ".dart", ".vue", ".svelte"
     ]);
     const inlineMimeTypes = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"]);
+    const documentExtensions = new Set([".docx", ".xlsx", ".xls", ".pptx", ".odt"]);
+    const maxReadableFileBytes = 25 * 1024 * 1024;
     const maxInlineFileBytes = 15 * 1024 * 1024;
     let inlineBytes = 0;
     const skippedFiles = [];
@@ -99,11 +104,48 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       const ext = path.extname(metadata.fileName).toLowerCase();
       const mimeType = String(item.type || "").toLowerCase();
 
-      if (textExtensions.has(ext)) {
+      if (textExtensions.has(ext) && fileStat.size <= maxReadableFileBytes) {
         const raw = await readFile(filePath, "utf8");
         const excerpt = raw.slice(0, 120000);
         parts.push({ text: `\n\n--- BEGIN ATTACHMENT: ${metadata.fileName} ---\n${excerpt}\n--- END ATTACHMENT: ${metadata.fileName} ---` });
         if (raw.length > excerpt.length) skippedFiles.push(metadata.fileName + " (text was truncated to 120,000 characters)");
+      } else if (documentExtensions.has(ext) && fileStat.size <= maxReadableFileBytes) {
+        const buffer = await readFile(filePath);
+        let extracted = "";
+        if (ext === ".docx") {
+          const result = await mammoth.extractRawText({ buffer });
+          extracted = result.value || "";
+        } else if (ext === ".xlsx" || ext === ".xls") {
+          const workbook = XLSX.read(buffer, { type: "buffer" });
+          extracted = workbook.SheetNames.map((sheetName) => {
+            const sheet = workbook.Sheets[sheetName];
+            return "SHEET: " + sheetName + "\\n" + XLSX.utils.sheet_to_csv(sheet);
+          }).join("\\n\\n");
+        } else {
+          const zip = new AdmZip(buffer);
+          if (ext === ".pptx") {
+            const slides = zip.getEntries()
+              .filter((entry) => /^ppt\\/slides\\/slide\\d+\\.xml$/.test(entry.entryName))
+              .sort((a, b) => Number(a.entryName.match(/slide(\\d+)/)?.[1] || 0) - Number(b.entryName.match(/slide(\\d+)/)?.[1] || 0));
+            extracted = slides.map((entry, index) => {
+              const xml = entry.getData().toString("utf8");
+              const words = [...xml.matchAll(/<a:t[^>]*>([\\s\\S]*?)<\\/a:t>/g)].map((match) =>
+                match[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+              );
+              return "SLIDE " + (index + 1) + ":\\n" + words.join(" ");
+            }).join("\\n\\n");
+          } else {
+            const content = zip.getEntry("content.xml");
+            if (content) extracted = content.getData().toString("utf8").replace(/<[^>]+>/g, " ").replace(/\\s+/g, " ");
+          }
+        }
+        const excerpt = extracted.slice(0, 120000);
+        if (excerpt.trim()) {
+          parts.push({ text: `\\n\\n--- BEGIN EXTRACTED DOCUMENT: ${metadata.fileName} ---\\n${excerpt}\\n--- END EXTRACTED DOCUMENT: ${metadata.fileName} ---` });
+          if (extracted.length > excerpt.length) skippedFiles.push(metadata.fileName + " (document text was truncated to 120,000 characters)");
+        } else {
+          skippedFiles.push(metadata.fileName + " (no readable text could be extracted)");
+        }
       } else if (inlineMimeTypes.has(mimeType) && fileStat.size <= maxInlineFileBytes && inlineBytes + fileStat.size <= 20 * 1024 * 1024) {
         const data = (await readFile(filePath)).toString("base64");
         parts.push({ inlineData: { mimeType, data } });
