@@ -265,7 +265,15 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       let stream;
       for (let attempt = 0; attempt < 3; attempt++) {
         try { stream = await ai.models.generateContentStream({ model, contents: [...safeHistory, { role: "user", parts }], config: { maxOutputTokens: 8192 } }); break; }
-        catch (error) { const status = Number(error?.status || error?.error?.code); if (![429,500,502,503,504].includes(status) || attempt === 2) throw error; await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1))); }
+        catch (error) {
+          const status = Number(error?.status || error?.code || error?.error?.code);
+          if (![429,500,502,503,504].includes(status) || attempt === 2) throw error;
+          // Retry transient rate limits and overload with exponential backoff.
+          // Persistent quota exhaustion must be resolved in Google AI Studio.
+          const delay = 1000 * (2 ** attempt) + Math.floor(Math.random() * 300);
+          console.warn(`Gemini ${status} for model ${model}; retrying in ${delay}ms (attempt ${attempt + 1}/2).`);
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
       }
       let sent = false;
       for await (const chunk of stream) { const token = chunk.text || ""; if (token) { sent = true; res.write(token); } }
@@ -303,11 +311,25 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
   } catch (error) {
     console.error("Gemini request failed:", error?.message || error);
     if (res.headersSent) return res.end("\n\n[The response was interrupted. Please try again.]");
-    const status = Number(error?.status) >= 400 && Number(error?.status) < 600 ? Number(error.status) : 502;
+    const rawStatus = Number(error?.status || error?.code || error?.error?.code);
+    const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 502;
+    const upstreamMessage = String(error?.message || error?.error?.message || "").slice(0, 700);
+    if (status === 429) {
+      return res.status(429).json({
+        error: "Google Gemini rejected this request with HTTP 429 (RESOURCE_EXHAUSTED). This is a Google API quota, rate-limit, or billing limit—not a Railway outage.",
+        model: provider === "Google" ? model : undefined,
+        details: upstreamMessage || "Google did not provide additional quota details.",
+        actions: [
+          "Check model limits at https://aistudio.google.com/usage?tab=rate-limit",
+          "Check billing, prepaid balance, and project spend caps at https://aistudio.google.com/usage?tab=billing",
+          "If only one model is limited, try another model enabled for your project. A project-wide or daily quota limit will affect other models too.",
+          "If the limit is exhausted, wait for it to reset or adjust eligible billing/quota settings."
+        ]
+      });
+    }
     return res.status(status).json({
-      error: status === 429
-        ? "Gemini API rate limit or quota reached. Check your AI Studio quota."
-        : "Gemini could not complete the request. Check the backend logs and Gemini API status.",
+      error: "Gemini could not complete the request. Check the backend logs and Gemini API status.",
+      details: upstreamMessage || undefined
     });
   }
 });
