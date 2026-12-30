@@ -334,6 +334,7 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
         }
         model = fallbackModel;
         provider = "Groq";
+        res.write("[Gemini quota reached — using your configured Groq backup.]" + "\\n\\n");
         const reader = fallbackResponse.body?.getReader();
         if (!reader) throw new Error("Groq backup returned no response stream.");
         const decoder = new TextDecoder();
