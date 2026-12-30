@@ -73,7 +73,7 @@ app.get("/health", (_req, res) => {
     service: "claudechat-multi-provider-backend",
     model: MODEL,
     aiConfigured: Boolean(ai),
-    providers: { Google: Boolean(ai), Claude: Boolean(process.env.ANTHROPIC_API_KEY), OpenAI: Boolean(process.env.OPENAI_API_KEY), DeepSeek: Boolean(process.env.DEEPSEEK_API_KEY), Meta: Boolean(process.env.META_API_KEY), Custom: Boolean(process.env.CUSTOM_API_KEY && process.env.CUSTOM_API_BASE_URL) },
+    providers: { Google: Boolean(ai), Groq: Boolean(process.env.GROQ_API_KEY), Claude: Boolean(process.env.ANTHROPIC_API_KEY), OpenAI: Boolean(process.env.OPENAI_API_KEY), DeepSeek: Boolean(process.env.DEEPSEEK_API_KEY), Meta: Boolean(process.env.META_API_KEY), Custom: Boolean(process.env.CUSTOM_API_KEY && process.env.CUSTOM_API_BASE_URL) },
     uploadStorage: UPLOAD_ROOT,
   });
 });
@@ -277,11 +277,12 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     provider = String(req.body?.provider || "Google");
     const requestedModel = typeof req.body?.model === "string" ? req.body.model.trim() : "";
     const webSearch = req.body?.webSearch === true;
-    const modelDefaults = { Google: process.env.GEMINI_MODEL || "gemini-3.8-flash", Claude: process.env.ANTHROPIC_MODEL || "", OpenAI: process.env.OPENAI_MODEL || "", DeepSeek: process.env.DEEPSEEK_MODEL || "", Meta: process.env.META_MODEL || "", Custom: process.env.CUSTOM_MODEL || "" };
+    const modelDefaults = { Google: process.env.GEMINI_MODEL || "gemini-3.8-flash", Groq: process.env.GROQ_MODEL || "openai/gpt-oss-120b", Claude: process.env.ANTHROPIC_MODEL || "", OpenAI: process.env.OPENAI_MODEL || "", DeepSeek: process.env.DEEPSEEK_MODEL || "", Meta: process.env.META_MODEL || "", Custom: process.env.CUSTOM_MODEL || "" };
     model = requestedModel || modelDefaults[provider];
-    if (!["Google","Claude","OpenAI","DeepSeek","Meta","Custom"].includes(provider)) return res.status(400).json({ error: "Unsupported provider." });
+    if (!["Google","Groq","Claude","OpenAI","DeepSeek","Meta","Custom"].includes(provider)) return res.status(400).json({ error: "Unsupported provider." });
     if (!model) return res.status(400).json({ error: "Enter the exact model ID supported by your selected provider." });
     const apiConfig = {
+      Groq: { key: process.env.GROQ_API_KEY, endpoint: "https://api.groq.com/openai/v1/chat/completions" },
       Claude: { key: process.env.ANTHROPIC_API_KEY, endpoint: "https://api.anthropic.com/v1/messages" },
       OpenAI: { key: process.env.OPENAI_API_KEY, endpoint: "https://api.openai.com/v1/chat/completions" },
       DeepSeek: { key: process.env.DEEPSEEK_API_KEY, endpoint: "https://api.deepseek.com/chat/completions" },
