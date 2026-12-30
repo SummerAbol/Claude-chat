@@ -292,7 +292,7 @@ async function send(){
   const detail=String(error.message||error);
   const quotaHelp=detail.includes("HTTP 429")||detail.includes("RESOURCE_EXHAUSTED");
   addMessage("assistant",quotaHelp
-   ? "Gemini's API quota or rate limit has been reached. This is a Google AI Studio limit, not a Railway deployment failure.\\n\\n1. Check model limits: https://aistudio.google.com/usage?tab=rate-limit\\n2. Check billing and project spend caps: https://aistudio.google.com/usage?tab=billing\\n3. If only the selected model is limited, try another model enabled for your project. If the project-wide or daily quota is exhausted, wait for reset or adjust eligible billing/quota settings.\\n\\nBackend details: "+detail
+   ? "Google Gemini is temporarily unable to accept this request because your API quota, rate limit, or billing limit has been reached. This is not a Railway deployment error.\\n\\n**What you can do:**\\n1. Check your model limits: https://aistudio.google.com/usage?tab=rate-limit\\n2. Check billing and project spend caps: https://aistudio.google.com/usage?tab=billing\\n3. If the limit applies only to this model, select another Gemini model enabled for your project. If the project-wide quota is exhausted, changing models will not help; wait for the quota reset or adjust eligible billing settings.\\n4. If another provider is configured with its API key in Railway, switch to that provider and try again.\\n\\nClaudeChat cannot bypass Google's quota. Your message is safe in the conversation; retry after the limit resets."
    : "I couldn't get a response from your backend.\\n\\n"+detail+"\\n\\nPlease try again, or simplify the request if it is very large.");
   $("hint").textContent="Request failed. Check the error above.";
  }finally{
