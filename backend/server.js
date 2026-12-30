@@ -307,13 +307,66 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
         }
         catch (error) {
           const status = Number(error?.status || error?.code || error?.error?.code);
+          if (status === 429 && process.env.GROQ_API_KEY) {
+            console.warn("Gemini quota reached; automatically falling back to Groq.");
+            stream = null;
+            break;
+          }
           if (![429,500,502,503,504].includes(status) || attempt === 2) throw error;
           // Retry transient rate limits and overload with exponential backoff.
-          // Persistent quota exhaustion must be resolved in Google AI Studio.
           const delay = 1000 * (2 ** attempt) + Math.floor(Math.random() * 300);
           console.warn(`Gemini ${status} for model ${model}; retrying in ${delay}ms (attempt ${attempt + 1}/2).`);
           await new Promise((resolve) => setTimeout(resolve, delay));
         }
+      }
+      if (!stream && process.env.GROQ_API_KEY) {
+        const fallbackModel = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+        const fallbackMessages = [...priorMessages, { role: "user", content: [{ type: "text", text: textPrompt }, ...imageParts.map((part) => ({ type: "image_url", image_url: { url: "data:" + part.inlineData.mimeType + ";base64," + part.inlineData.data } }))] }];
+        const fallbackResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + process.env.GROQ_API_KEY },
+          body: JSON.stringify({ model: fallbackModel, stream: true, messages: fallbackMessages }),
+          signal: AbortSignal.timeout(180000),
+        });
+        if (!fallbackResponse.ok) {
+          const detail = (await fallbackResponse.text()).slice(0, 1000);
+          throw Object.assign(new Error("Gemini quota was reached and Groq backup failed (" + fallbackResponse.status + "): " + detail), { status: fallbackResponse.status });
+        }
+        model = fallbackModel;
+        provider = "Groq";
+        const reader = fallbackResponse.body?.getReader();
+        if (!reader) throw new Error("Groq backup returned no response stream.");
+        const decoder = new TextDecoder();
+        let pending = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          pending += decoder.decode(value || new Uint8Array(), { stream: !done });
+          const lines = pending.split(/\\r?\\n/);
+          pending = lines.pop() || "";
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === "[DONE]") continue;
+            let event;
+            try { event = JSON.parse(payload); } catch { continue; }
+            const content = event.choices?.[0]?.delta?.content;
+            const token = typeof content === "string" ? content : Array.isArray(content) ? content.map((item) => item.text || "").join("") : "";
+            if (token) res.write(token);
+          }
+          if (done) break;
+        }
+        if (pending.startsWith("data:")) {
+          const payload = pending.slice(5).trim();
+          if (payload && payload !== "[DONE]") {
+            try {
+              const event = JSON.parse(payload);
+              const content = event.choices?.[0]?.delta?.content;
+              const token = typeof content === "string" ? content : "";
+              if (token) res.write(token);
+            } catch {}
+          }
+        }
+        return res.end();
       }
       let sent = false;
       const sources = new Map();
