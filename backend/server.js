@@ -79,6 +79,8 @@ app.get("/health", (_req, res) => {
 });
 
 app.post("/api/chat", chatLimiter, async (req, res) => {
+  let provider = "Google";
+  let model = "";
   try {
     const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
     if (!message) return res.status(400).json({ error: "A non-empty message is required." });
@@ -243,11 +245,11 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     parts.push({ text: "\\n\\nFILE CREATION INSTRUCTIONS: When the user asks you to create, make, generate, or provide a file, create complete file contents for text-based or source-code formats. Emit each file outside Markdown code fences using exactly: [[CLAUDECHAT_FILE: filename.ext]] then the complete raw file contents, then [[/CLAUDECHAT_FILE]]. Use safe descriptive filenames and correct extensions. Emit multiple blocks for multi-file projects. Keep explanations outside file blocks. Never pretend text output is a compiled APK, EXE, or other binary; for binary builds, provide complete source/project files and explain that compilation requires the relevant build toolchain and signing credentials. Do not omit important sections or use ellipses unless essential information is missing." });
 
     // Select the requested model provider. Credentials are stored only in Railway variables.
-    const provider = String(req.body?.provider || "Google");
+    provider = String(req.body?.provider || "Google");
     const requestedModel = typeof req.body?.model === "string" ? req.body.model.trim() : "";
     const webSearch = req.body?.webSearch === true;
     const modelDefaults = { Google: process.env.GEMINI_MODEL || "gemini-3.8-flash", Claude: process.env.ANTHROPIC_MODEL || "", OpenAI: process.env.OPENAI_MODEL || "", DeepSeek: process.env.DEEPSEEK_MODEL || "", Meta: process.env.META_MODEL || "", Custom: process.env.CUSTOM_MODEL || "" };
-    const model = requestedModel || modelDefaults[provider];
+    model = requestedModel || modelDefaults[provider];
     if (!["Google","Claude","OpenAI","DeepSeek","Meta","Custom"].includes(provider)) return res.status(400).json({ error: "Unsupported provider." });
     if (!model) return res.status(400).json({ error: "Enter the exact model ID supported by your selected provider." });
     const apiConfig = {
