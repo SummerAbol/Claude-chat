@@ -326,16 +326,16 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
     if (pending) processSseLine(pending);
     return res.end();
   } catch (error) {
-    console.error("Gemini request failed:", error?.message || error);
-    if (res.headersSent) return res.end("\n\n[The response was interrupted. Please try again.]");
-    const rawStatus = Number(error?.status || error?.code || error?.error?.code);
+    console.error(`Chat request failed for provider ${typeof provider === "string" ? provider : "unknown"}:`, error?.stack || error?.message || error);
+    if (res.headersSent) return res.end("\n\n[The response was interrupted. Please try again. You can send another message.]");
+    const rawStatus = Number(error?.status || error?.statusCode || error?.response?.status || error?.code || error?.error?.code);
     const status = rawStatus >= 400 && rawStatus < 600 ? rawStatus : 502;
-    const upstreamMessage = String(error?.message || error?.error?.message || "").slice(0, 700);
-    if (status === 429) {
+    const upstreamMessage = String(error?.message || error?.error?.message || "No additional error details were provided.").slice(0, 700);
+    if (provider === "Google" && status === 429) {
       return res.status(429).json({
         error: "Google Gemini rejected this request with HTTP 429 (RESOURCE_EXHAUSTED). This is a Google API quota, rate-limit, or billing limit—not a Railway outage.",
-        model: provider === "Google" ? model : undefined,
-        details: upstreamMessage || "Google did not provide additional quota details.",
+        model,
+        details: upstreamMessage,
         actions: [
           "Check model limits at https://aistudio.google.com/usage?tab=rate-limit",
           "Check billing, prepaid balance, and project spend caps at https://aistudio.google.com/usage?tab=billing",
@@ -345,8 +345,10 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       });
     }
     return res.status(status).json({
-      error: "Gemini could not complete the request. Check the backend logs and Gemini API status.",
-      details: upstreamMessage || undefined
+      error: `${provider || "AI"} could not complete the request.`,
+      provider: provider || "unknown",
+      model: model || undefined,
+      details: upstreamMessage
     });
   }
 });
@@ -445,12 +447,27 @@ app.post("/api/uploads/chunk", uploadLimiter, upload.single("chunk"), async (req
   }
 });
 
-app.use((error, _req, res, _next) => {
+app.use((error, req, res, _next) => {
+  if (res.headersSent) return res.end();
   if (error instanceof multer.MulterError) {
-    return res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: "Invalid upload chunk or chunk is larger than 8 MiB." });
+    return res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ error: "Invalid upload chunk or chunk is larger than 8 MiB.", code: error.code });
   }
-  console.error("Request error:", error?.message || error);
-  return res.status(500).json({ error: "Unexpected backend error." });
+  const message = String(error?.message || "Unknown request error");
+  console.error("Request error:", { method: req.method, path: req.path, type: error?.type || error?.name, message, stack: error?.stack });
+  if (error?.type === "entity.too.large") {
+    return res.status(413).json({ error: "The request is too large. Send a shorter message or attach files using the upload button." });
+  }
+  if (error?.type === "entity.parse.failed" || error instanceof SyntaxError && "body" in (error || {})) {
+    return res.status(400).json({ error: "The server could not read the request JSON. Please refresh ClaudeChat and try again." });
+  }
+  if (message.includes("Origin not allowed by CORS")) {
+    return res.status(403).json({ error: "This ClaudeChat website origin is not allowed by the backend. Check ALLOWED_ORIGIN in Railway Variables.", details: message });
+  }
+  return res.status(500).json({
+    error: "The backend encountered an unexpected request error.",
+    details: message.slice(0, 500),
+    path: req.path
+  });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
