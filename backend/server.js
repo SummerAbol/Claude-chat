@@ -121,10 +121,39 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
         continue;
       }
       const dir = path.join(UPLOAD_ROOT, uploadId);
-      const metadata = JSON.parse(await readFile(path.join(dir, "metadata.json"), "utf8"));
-      if (metadata.uploadId !== uploadId) throw new Error("Upload metadata mismatch.");
+      let metadata;
+      try {
+        metadata = JSON.parse(await readFile(path.join(dir, "metadata.json"), "utf8"));
+      } catch (error) {
+        if (error?.code === "ENOENT") {
+          skippedFiles.push(String(item?.name || "Attachment") + " (upload data is no longer available on the server; please remove it and attach the file again)");
+          console.warn("Skipping attachment with missing upload metadata:", uploadId);
+          continue;
+        }
+        if (error instanceof SyntaxError) {
+          skippedFiles.push(String(item?.name || "Attachment") + " (upload metadata is damaged; please attach the file again)");
+          console.warn("Skipping attachment with invalid upload metadata:", uploadId);
+          continue;
+        }
+        throw error;
+      }
+      if (metadata.uploadId !== uploadId || !metadata.fileName || !Number.isSafeInteger(Number(metadata.fileSize))) {
+        skippedFiles.push(String(item?.name || "Attachment") + " (upload metadata is invalid; please attach the file again)");
+        console.warn("Skipping attachment with mismatched or invalid metadata:", uploadId);
+        continue;
+      }
       const filePath = path.join(dir, safeName(metadata.fileName));
-      const fileStat = await stat(filePath);
+      let fileStat;
+      try {
+        fileStat = await stat(filePath);
+      } catch (error) {
+        if (error?.code === "ENOENT") {
+          skippedFiles.push(String(item?.name || metadata.fileName) + " (uploaded file is missing from server storage; please attach it again)");
+          console.warn("Skipping attachment with missing file data:", uploadId);
+          continue;
+        }
+        throw error;
+      }
       if (fileStat.size !== metadata.fileSize) throw new Error("Uploaded file is incomplete.");
       const ext = path.extname(metadata.fileName).toLowerCase();
       const mimeType = String(item.type || "").toLowerCase();
