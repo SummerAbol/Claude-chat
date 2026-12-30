@@ -290,7 +290,17 @@ app.post("/api/chat", chatLimiter, async (req, res) => {
       Custom: { key: process.env.CUSTOM_API_KEY, endpoint: process.env.CUSTOM_API_BASE_URL ? process.env.CUSTOM_API_BASE_URL.replace(/\/$/, "") + "/chat/completions" : "" },
     };
     if (provider === "Google" && !ai) return res.status(503).json({ error: "Add GEMINI_API_KEY in Railway Variables." });
-    if (provider !== "Google" && (!apiConfig[provider]?.key || !apiConfig[provider]?.endpoint)) return res.status(503).json({ error: "This provider is not configured. Add its API key and, for Custom, its base URL in Railway Variables." });
+    if (provider !== "Google" && (!apiConfig[provider]?.key || !apiConfig[provider]?.endpoint)) {
+      // Keep chat available when a selected optional provider is not configured:
+      // use Groq as the configured backup when its key is present.
+      if (provider !== "Groq" && apiConfig.Groq?.key && apiConfig.Groq?.endpoint) {
+        console.warn(`${provider} is not configured; routing this request to the configured Groq backup.`);
+        provider = "Groq";
+        model = modelDefaults.Groq;
+      } else {
+        return res.status(503).json({ error: `Provider configuration missing: ${provider}.`, provider, keyConfigured: Boolean(apiConfig[provider]?.key), endpointConfigured: Boolean(apiConfig[provider]?.endpoint), groqBackupConfigured: Boolean(apiConfig.Groq?.key && apiConfig.Groq?.endpoint) });
+      }
+    }
     const textPrompt = parts.filter((part) => typeof part.text === "string").map((part) => part.text).join("\n");
     const imageParts = parts.filter((part) => part.inlineData?.data && String(part.inlineData.mimeType || "").startsWith("image/"));
     const priorMessages = safeHistory.map((entry) => ({ role: entry.role === "model" ? "assistant" : "user", content: entry.parts.map((part) => part.text || "").join("\n") }));
